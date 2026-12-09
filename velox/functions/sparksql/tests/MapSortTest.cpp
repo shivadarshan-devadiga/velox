@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include <limits>
 
 #include "velox/common/base/tests/GTestUtils.h"
@@ -186,6 +187,29 @@ TEST_F(MapSortTest, encodedInput) {
       constant,
       makeArrayVectorFromJson<int32_t>({"[7, 8, 9]", "[7, 8, 9]"}),
       makeArrayVectorFromJson<int32_t>({"[70, 80, 90]", "[70, 80, 90]"}));
+}
+
+TEST_F(MapSortTest, totalSizeOverflow) {
+  // 4,295,000 rows that all share the same 1,000 entries. The total is
+  // 2^32 + 32,704, which would wrap to a small positive size.
+  constexpr vector_size_t kNumRows = 4'295'000;
+  constexpr vector_size_t kMapSize = 1'000;
+  auto offsets = allocateOffsets(kNumRows, pool());
+  auto sizes = allocateSizes(kNumRows, pool());
+  auto* rawSizes = sizes->asMutable<vector_size_t>();
+  std::fill(rawSizes, rawSizes + kNumRows, kMapSize);
+  auto map = std::make_shared<MapVector>(
+      pool(),
+      MAP(INTEGER(), INTEGER()),
+      nullptr,
+      kNumRows,
+      offsets,
+      sizes,
+      makeFlatVector<int32_t>(kMapSize, [](auto row) { return row; }),
+      makeFlatVector<int32_t>(kMapSize, [](auto row) { return row; }));
+  VELOX_ASSERT_THROW(
+      evaluate("map_sort(c0)", makeRowVector({map})),
+      "integer overflow: 2147483000 + 1000");
 }
 
 TEST_F(MapSortTest, partialRows) {

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <numeric>
 
+#include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/DecodedArgs.h"
 #include "velox/expression/VectorFunction.h"
 
@@ -46,9 +47,12 @@ class MapSortFunction : public exec::VectorFunction {
     const auto* rawSizes = baseMap->rawSizes();
     const auto& keys = baseMap->mapKeys();
 
+    // Rows can share entries, so the total can exceed vector_size_t. Fail
+    // instead of allocating too few indices.
     vector_size_t numElements = 0;
     rows.applyToSelected([&](vector_size_t row) {
-      numElements += rawSizes[decodedMap->index(row)];
+      numElements = checkedPlus<vector_size_t>(
+          numElements, rawSizes[decodedMap->index(row)]);
     });
 
     auto* pool = context.pool();
