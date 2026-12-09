@@ -67,6 +67,16 @@ Map Functions
         SELECT map_from_entries(array(struct(null, 'a'))); -- "map key cannot be null"
         SELECT map_from_entries(array(struct(1, 'a'), struct(1, 'b'))); -- "Duplicate map keys (1) are not allowed"
 
+.. spark:function:: map_sort(map(K,V)) -> map(K,V)
+
+    Returns the map with its entries sorted by key in ascending order. NULLs inside a key sort
+    first, NaN is larger than every other value, and -0.0 equals 0.0. Entries whose keys compare
+    equal keep their order. ``K`` must be orderable. Spark inserts this function before it
+    groups, repartitions or deduplicates by a map. ::
+
+        SELECT map_sort(map(3, 'c', 1, 'a', 2, 'b')); -- {1 -> 'a', 2 -> 'b', 3 -> 'c'}
+        SELECT map_sort(map(array(1, 2), 'a', array(1), 'b')); -- {[1] -> 'b', [1, 2] -> 'a'}
+
 .. spark:function:: map_keys(x(K,V)) -> array(K)
 
     Returns all the keys in the map ``x``.
