@@ -311,6 +311,29 @@ TEST_F(MapSortTest, totalSizeOverflow) {
       "integer overflow: 2147483000 + 1000");
 }
 
+TEST_F(MapSortTest, flatMapTotalSizeOverflow) {
+  // A FlatMapVector with 1,025 keys in each of 2^22 rows. The constant values
+  // keep it small, but its 2^32 + 2^22 entries would wrap to a small positive
+  // size when it is converted to a MapVector.
+  constexpr vector_size_t kNumRows = 1 << 22;
+  constexpr vector_size_t kNumKeys = 1'025;
+  std::vector<VectorPtr> values;
+  for (auto i = 0; i < kNumKeys; ++i) {
+    values.push_back(makeConstant<int32_t>(i, kNumRows));
+  }
+  auto map = std::make_shared<FlatMapVector>(
+      pool(),
+      MAP(INTEGER(), INTEGER()),
+      nullptr,
+      kNumRows,
+      makeFlatVector<int32_t>(kNumKeys, [](auto row) { return row; }),
+      std::move(values),
+      std::vector<BufferPtr>{});
+  VELOX_ASSERT_THROW(
+      evaluate("map_sort(c0)", makeRowVector({map})),
+      "integer overflow: 2147482625 + 1025");
+}
+
 TEST_F(MapSortTest, partialRows) {
   // Only the rows that the condition selects are sorted.
   auto data = makeRowVector({
