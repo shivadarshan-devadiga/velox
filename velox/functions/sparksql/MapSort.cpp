@@ -21,6 +21,7 @@
 #include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/DecodedArgs.h"
 #include "velox/expression/VectorFunction.h"
+#include "velox/vector/FlatMapVector.h"
 
 namespace facebook::velox::functions::sparksql {
 namespace {
@@ -42,7 +43,21 @@ class MapSortFunction : public exec::VectorFunction {
 
     exec::DecodedArgs decodedArgs(rows, args, context);
     const auto* decodedMap = decodedArgs.at(0);
-    const auto* baseMap = decodedMap->base()->as<MapVector>();
+    // A FlatMapVector has no entry offsets to sort. toMapVector() keeps its
+    // row numbers, so the decoded indices still apply to the converted map.
+    MapVectorPtr convertedMap;
+    const MapVector* baseMap;
+    if (decodedMap->base()->encoding() == VectorEncoding::Simple::FLAT_MAP) {
+      convertedMap =
+          decodedMap->base()->asUnchecked<FlatMapVector>()->toMapVector();
+      baseMap = convertedMap.get();
+    } else {
+      baseMap = decodedMap->base()->as<MapVector>();
+      VELOX_CHECK_NOT_NULL(
+          baseMap,
+          "map_sort not supported for encoding: {}",
+          decodedMap->base()->encoding());
+    }
     const auto* rawOffsets = baseMap->rawOffsets();
     const auto* rawSizes = baseMap->rawSizes();
     const auto& keys = baseMap->mapKeys();
