@@ -29,8 +29,8 @@ namespace {
 // Implements Spark's map_sort(map(K,V)) -> map(K,V). Sorts the entries of each
 // map by key in ascending order. NULLs inside a key sort first, NaN is larger
 // than every other value, and -0.0 equals 0.0. The sort is stable, so entries
-// whose keys compare equal keep their order. Spark inserts map_sort before it
-// groups, repartitions or deduplicates by a map.
+// whose keys compare equal keep their order. Not callable in Spark SQL: Spark's
+// optimizer inserts it before grouping or repartitioning by a map.
 class MapSortFunction : public exec::VectorFunction {
  public:
   void apply(
@@ -46,25 +46,23 @@ class MapSortFunction : public exec::VectorFunction {
     // A FlatMapVector has no entry offsets to sort. toMapVector() keeps its
     // row numbers, so the decoded indices still apply to the converted map.
     MapVectorPtr convertedMap;
-    const MapVector* baseMap;
     if (decodedMap->base()->encoding() == VectorEncoding::Simple::FLAT_MAP) {
       convertedMap =
           decodedMap->base()->asUnchecked<FlatMapVector>()->toMapVector();
-      baseMap = convertedMap.get();
-    } else {
-      baseMap = decodedMap->base()->as<MapVector>();
-      VELOX_CHECK_NOT_NULL(
-          baseMap,
-          "map_sort not supported for encoding: {}",
-          decodedMap->base()->encoding());
     }
+    const auto* baseMap =
+        convertedMap ? convertedMap.get() : decodedMap->base()->as<MapVector>();
+    VELOX_CHECK_NOT_NULL(
+        baseMap,
+        "map_sort not supported for encoding: {}",
+        decodedMap->base()->encoding());
     const auto* rawOffsets = baseMap->rawOffsets();
     const auto* rawSizes = baseMap->rawSizes();
     const auto& keys = baseMap->mapKeys();
 
     // Rows can share entries, so the total can exceed vector_size_t. Fail
     // instead of allocating too few indices.
-    vector_size_t numElements = 0;
+    vector_size_t numElements{0};
     rows.applyToSelected([&](vector_size_t row) {
       numElements = checkedPlus<vector_size_t>(
           numElements, rawSizes[decodedMap->index(row)]);
@@ -82,9 +80,10 @@ class MapSortFunction : public exec::VectorFunction {
         .nullsFirst = true,
         .ascending = true,
         .equalsOnly = false,
-        .nullHandlingMode = CompareFlags::NullHandlingMode::kNullAsValue};
+        .nullHandlingMode = CompareFlags::NullHandlingMode::kNullAsValue,
+    };
 
-    vector_size_t offset = 0;
+    vector_size_t offset{0};
     rows.applyToSelected([&](vector_size_t row) {
       const auto index = decodedMap->index(row);
       const auto size = rawSizes[index];
@@ -108,7 +107,12 @@ class MapSortFunction : public exec::VectorFunction {
         sizes,
         BaseVector::wrapInDictionary(nullptr, indices, numElements, keys),
         BaseVector::wrapInDictionary(
-            nullptr, indices, numElements, baseMap->mapValues()));
+            nullptr, indices, numElements, baseMap->mapValues()),
+        /*nullCount=*/std::nullopt,
+        // kFlags are the default CompareFlags, the order MapVector expects of
+        // sorted keys. Comparing the maps, or storing them as grouping keys of
+        // a hash aggregation, then skips sorting each map again.
+        /*sortedKeys=*/true);
     context.moveOrCopyResult(mapVector, rows, result);
   }
 

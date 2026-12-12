@@ -48,7 +48,9 @@ class MapSortTest : public SparkFunctionBaseTest {
         return;
       }
     }
-    auto sorted = makeRowVector({applyMapSort(input)});
+    auto result = applyMapSort(input);
+    ASSERT_TRUE(result->as<MapVector>()->hasSortedKeys());
+    auto sorted = makeRowVector({result});
     assertEqualVectors(expectedKeys, evaluate("map_keys(c0)", sorted));
     assertEqualVectors(expectedValues, evaluate("map_values(c0)", sorted));
   }
