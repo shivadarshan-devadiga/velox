@@ -100,6 +100,23 @@ TEST_F(MapTest, noNulls) {
   assertEqualVectors(expectedMap, result);
 }
 
+TEST_F(MapTest, tooManyEntries) {
+  // Every row reads the same 220,000 keys and values, for 2.2B entries in
+  // total. The keys and values are wrapped in different dictionaries, so the
+  // evaluator passes them as they are.
+  constexpr vector_size_t kNumRows = 10'000;
+  auto keys = makeArrayVector<int64_t>(
+      1, [](auto /*row*/) { return 220'000; }, [](auto i) { return i; });
+  auto values = makeArrayVector<int64_t>(
+      1, [](auto /*row*/) { return 220'000; }, [](auto i) { return i; });
+  auto data = makeRowVector({
+      wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), keys),
+      wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), values),
+  });
+  VELOX_ASSERT_USER_THROW(
+      evaluate("map(c0, c1)", data), "integer overflow: 2147420000 + 220000");
+}
+
 TEST_F(MapTest, emptyMap) {
   const auto numRows = 1'000;
   // We use unknown types here because no way to specify the output type for the

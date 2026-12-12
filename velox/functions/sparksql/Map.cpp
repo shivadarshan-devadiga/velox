@@ -16,6 +16,7 @@
 #include "velox/functions/sparksql/Map.h"
 
 #include <velox/common/base/Exceptions.h>
+#include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/Expr.h"
 #include "velox/expression/VectorFunction.h"
 #include "velox/functions/sparksql/JavaFloatingPoint.h"
@@ -206,7 +207,8 @@ std::shared_ptr<MapVector> buildDeduplicatedMap(
   // upper bound on the number of entries in the result.
   vector_size_t maxNumEntries{0};
   rows.applyToSelected([&](vector_size_t row) {
-    maxNumEntries += keysArray->sizeAt(decodedKeys.index(row));
+    maxNumEntries = checkedPlus<vector_size_t>(
+        maxNumEntries, keysArray->sizeAt(decodedKeys.index(row)));
   });
 
   auto* pool = context.pool();
@@ -312,7 +314,8 @@ std::pair<VectorPtr, VectorPtr> toArrays(
     memory::MemoryPool* pool) {
   const auto& keyType = args[0]->type();
   const auto& valueType = args[1]->type();
-  const vector_size_t numElements{rows.countSelected() * mapSize};
+  const auto numElements =
+      checkedMultiply<vector_size_t>(rows.countSelected(), mapSize);
 
   BufferPtr offsets = allocateOffsets(rows.end(), pool);
   auto* rawOffsets = offsets->asMutable<vector_size_t>();

@@ -58,6 +58,21 @@ TEST_F(MapTest, basics) {
   testMap("map(c0, c1)", {inputVector1, inputVector2}, mapVector);
 }
 
+TEST_F(MapTest, tooManyEntries) {
+  // 1,000 key-value pairs in each of 2,147,484 rows, for 2^31 + 352 entries.
+  constexpr vector_size_t kNumRows = 2'147'484;
+  constexpr int kNumPairs = 1'000;
+  std::vector<std::string> pairs;
+  for (auto i = 0; i < kNumPairs; ++i) {
+    pairs.push_back("c0, c0");
+  }
+  auto data = makeRowVector(
+      {makeFlatVector<int32_t>(kNumRows, [](auto row) { return row; })});
+  VELOX_ASSERT_USER_THROW(
+      evaluate(fmt::format("map({})", fmt::join(pairs, ", ")), data),
+      "integer overflow: 2147484 * 1000");
+}
+
 TEST_F(MapTest, nulls) {
   auto inputVector1 = makeNullableFlatVector<int64_t>({1, 2, 3});
   auto inputVector2 =

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/EvalCtx.h"
 #include "velox/expression/Expr.h"
 #include "velox/expression/VectorFunction.h"
@@ -138,8 +139,10 @@ class ArrayDistinctFunction : public exec::VectorFunction {
     exec::LocalDecodedVector elements(context, *elementsVector, elementsRows);
 
     vector_size_t elementsCount = 0;
-    rows.applyToSelected(
-        [&](vector_size_t row) { elementsCount += arrayVector->sizeAt(row); });
+    rows.applyToSelected([&](vector_size_t row) {
+      elementsCount =
+          checkedPlus<vector_size_t>(elementsCount, arrayVector->sizeAt(row));
+    });
     vector_size_t rowCount = rows.end();
 
     // Allocate new vectors for indices, length and offsets.

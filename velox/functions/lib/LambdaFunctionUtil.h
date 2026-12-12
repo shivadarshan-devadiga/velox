@@ -28,7 +28,7 @@ namespace facebook::velox::functions {
 template <typename T>
 vector_size_t countElements(
     const SelectivityVector& rows,
-    DecodedVector& decodedVector) {
+    const DecodedVector& decodedVector) {
   auto indices = decodedVector.indices();
   auto rawSizes = decodedVector.base()->as<T>()->rawSizes();
 

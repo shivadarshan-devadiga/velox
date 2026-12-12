@@ -16,6 +16,7 @@
 #include "velox/expression/DecodedArgs.h"
 #include "velox/expression/VectorFunction.h"
 #include "velox/functions/lib/CheckDuplicateKeys.h"
+#include "velox/functions/lib/LambdaFunctionUtil.h"
 
 namespace facebook::velox::functions {
 namespace {
@@ -243,10 +244,8 @@ class MapFunction : public exec::VectorFunction {
 
       context.deselectErrors(*remainingRows);
 
-      vector_size_t totalElements = 0;
-      remainingRows->applyToSelected([&](auto row) {
-        totalElements += keysArray->sizeAt(keyIndices[row]);
-      });
+      const auto totalElements =
+          countElements<ArrayVector>(*remainingRows, *decodedKeys);
 
       BufferPtr offsets = allocateOffsets(rows.end(), context.pool());
       auto rawOffsets = offsets->asMutable<vector_size_t>();

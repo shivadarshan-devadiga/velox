@@ -18,6 +18,7 @@
 
 #include "velox/expression/DecodedArgs.h"
 #include "velox/expression/VectorFunction.h"
+#include "velox/functions/lib/LambdaFunctionUtil.h"
 #include "velox/functions/lib/RowsTranslationUtil.h"
 #include "velox/type/FloatingPointUtil.h"
 #include "velox/vector/FlatMapVector.h"
@@ -178,21 +179,12 @@ void applyMap(
     collectExcluded(rows.begin());
   }
 
-  size_t numEntries{0};
-  rows.applyToSelected([&](vector_size_t row) {
-    numEntries += rawSizes[decodedMap.index(row)];
-  });
-  VELOX_USER_CHECK_LE(
-      numEntries,
-      std::numeric_limits<vector_size_t>::max(),
-      "map_except input too large: {} entries exceeds maximum {}",
-      numEntries,
-      std::numeric_limits<vector_size_t>::max());
+  const auto numEntries = countElements<MapVector>(rows, decodedMap);
 
   auto* pool = context.pool();
   auto offsets = allocateOffsets(rows.end(), pool);
   auto sizes = allocateSizes(rows.end(), pool);
-  auto indices = allocateIndices(static_cast<vector_size_t>(numEntries), pool);
+  auto indices = allocateIndices(numEntries, pool);
   auto* rawNewOffsets = offsets->asMutable<vector_size_t>();
   auto* rawNewSizes = sizes->asMutable<vector_size_t>();
   auto* rawIndices = indices->asMutable<vector_size_t>();
