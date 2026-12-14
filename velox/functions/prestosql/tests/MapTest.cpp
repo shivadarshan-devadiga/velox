@@ -117,6 +117,29 @@ TEST_F(MapTest, tooManyEntries) {
       evaluate("map(c0, c1)", data), "integer overflow: 2147420000 + 220000");
 }
 
+TEST_F(MapTest, constantKeysTooManyEntries) {
+  // The keys are one constant array of 220,000 keys. Every row of the values
+  // reads the same 220,000 elements, for 2.2B entries in total.
+  constexpr vector_size_t kNumRows = 10'000;
+  constexpr vector_size_t kNumKeys = 220'000;
+  auto keys = makeArrayVector<int64_t>(
+      1, [](auto /*row*/) { return kNumKeys; }, [](auto i) { return i; });
+  auto values = std::make_shared<ArrayVector>(
+      pool(),
+      ARRAY(BIGINT()),
+      nullptr,
+      kNumRows,
+      allocateOffsets(kNumRows, pool()),
+      makeIndices(kNumRows, [](auto) { return kNumKeys; }),
+      makeFlatVector<int64_t>(kNumKeys, [](auto i) { return i; }));
+  auto data = makeRowVector({
+      BaseVector::wrapInConstant(kNumRows, 0, keys),
+      values,
+  });
+  VELOX_ASSERT_USER_THROW(
+      evaluate("map(c0, c1)", data), "integer overflow: 10000 * 220000");
+}
+
 TEST_F(MapTest, emptyMap) {
   const auto numRows = 1'000;
   // We use unknown types here because no way to specify the output type for the

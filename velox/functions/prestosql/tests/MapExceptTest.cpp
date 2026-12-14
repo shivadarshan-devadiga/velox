@@ -215,8 +215,7 @@ TEST_F(MapExceptTest, tooManyEntries) {
           kNumRows, [](auto) { return 1; }, [](auto i) { return i; }),
   });
   VELOX_ASSERT_USER_THROW(
-      evaluate("map_except(c0, c1)", data),
-      "integer overflow: 2147420000 + 220000");
+      evaluate("map_except(c0, c1)", data), "map_except input too large");
 }
 
 TEST_F(MapExceptTest, otherKeyTypes) {
