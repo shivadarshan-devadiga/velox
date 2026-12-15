@@ -166,8 +166,14 @@ class MapFunction : public exec::VectorFunction {
 
       context.deselectErrors(*remainingRows);
 
-      const auto totalElements = checkedMultiply<vector_size_t>(
-          remainingRows->countSelected(), numKeys);
+      vector_size_t totalElements;
+      try {
+        totalElements = checkedMultiply<vector_size_t>(
+            remainingRows->countSelected(), numKeys);
+      } catch (const VeloxUserError&) {
+        context.setErrors(*remainingRows, std::current_exception());
+        return;
+      }
 
       BufferPtr offsets = allocateOffsets(rows.end(), context.pool());
       auto rawOffsets = offsets->asMutable<vector_size_t>();
@@ -246,8 +252,14 @@ class MapFunction : public exec::VectorFunction {
 
       context.deselectErrors(*remainingRows);
 
-      const auto totalElements =
-          countElements<ArrayVector>(*remainingRows, *decodedKeys);
+      vector_size_t totalElements;
+      try {
+        totalElements =
+            countElements<ArrayVector>(*remainingRows, *decodedKeys);
+      } catch (const VeloxUserError&) {
+        context.setErrors(*remainingRows, std::current_exception());
+        return;
+      }
 
       BufferPtr offsets = allocateOffsets(rows.end(), context.pool());
       auto rawOffsets = offsets->asMutable<vector_size_t>();

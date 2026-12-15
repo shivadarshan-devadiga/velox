@@ -486,7 +486,13 @@ TEST_F(ArrayDistinctTest, tooManyElements) {
       allocateOffsets(kNumRows, pool()),
       makeIndices(kNumRows, [](auto) { return kNumElements; }),
       makeFlatVector<int64_t>(kNumElements, [](auto i) { return i; }));
+  auto data = makeRowVector({array});
   VELOX_ASSERT_USER_THROW(
-      evaluate("array_distinct(c0)", makeRowVector({array})),
+      evaluate("array_distinct(c0)", data),
       "integer overflow: 2147420000 + 220000");
+
+  // Under TRY, every row is null instead.
+  auto result = evaluate("try(array_distinct(c0))", data);
+  assertEqualVectors(
+      BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
 }

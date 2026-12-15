@@ -120,6 +120,9 @@ class TransformKeysFunction : public exec::VectorFunction {
         flatMap->mapValues(),
         /*throwOnDuplicateKey=*/false,
         normalizedKeys);
+    if (mapVector == nullptr) {
+      return;
+    }
     context.deselectErrors(*remainingRows);
     mapVector->setNulls(addNullsForUnselectedRows(flatMap, *remainingRows));
     context.moveOrCopyResult(mapVector, rows, result);

@@ -109,6 +109,9 @@ class MapFromEntriesFunction : public exec::VectorFunction {
             entries->childAt(1)),
         throwOnDuplicateKey_,
         /*normalizedKeyElements=*/nullptr);
+    if (mapVector == nullptr) {
+      return;
+    }
     if (nulls != nullptr) {
       mapVector->setNulls(nulls);
     }

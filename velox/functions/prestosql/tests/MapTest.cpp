@@ -115,6 +115,11 @@ TEST_F(MapTest, tooManyEntries) {
   });
   VELOX_ASSERT_USER_THROW(
       evaluate("map(c0, c1)", data), "integer overflow: 2147420000 + 220000");
+
+  // Under TRY, every row is null instead.
+  auto result = evaluate("try(map(c0, c1))", data);
+  assertEqualVectors(
+      BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
 }
 
 TEST_F(MapTest, constantKeysTooManyEntries) {
@@ -138,6 +143,11 @@ TEST_F(MapTest, constantKeysTooManyEntries) {
   });
   VELOX_ASSERT_USER_THROW(
       evaluate("map(c0, c1)", data), "integer overflow: 10000 * 220000");
+
+  // Under TRY, every row is null instead.
+  auto result = evaluate("try(map(c0, c1))", data);
+  assertEqualVectors(
+      BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
 }
 
 TEST_F(MapTest, emptyMap) {

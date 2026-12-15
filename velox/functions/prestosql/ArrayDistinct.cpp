@@ -112,10 +112,16 @@ class ArrayDistinctFunction : public exec::VectorFunction {
 
       exec::LocalSingleRow singleRow(context, flatIndex);
       localResult = applyFlat(*singleRow, flatArray, context);
+      if (localResult == nullptr) {
+        return;
+      }
       localResult =
           BaseVector::wrapInConstant(rows.end(), flatIndex, localResult);
     } else {
       localResult = applyFlat(rows, arg, context);
+      if (localResult == nullptr) {
+        return;
+      }
     }
 
     context.moveOrCopyResult(localResult, rows, result);
@@ -139,10 +145,15 @@ class ArrayDistinctFunction : public exec::VectorFunction {
     exec::LocalDecodedVector elements(context, *elementsVector, elementsRows);
 
     vector_size_t elementsCount = 0;
-    rows.applyToSelected([&](vector_size_t row) {
-      elementsCount =
-          checkedPlus<vector_size_t>(elementsCount, arrayVector->sizeAt(row));
-    });
+    try {
+      rows.applyToSelected([&](vector_size_t row) {
+        elementsCount =
+            checkedPlus<vector_size_t>(elementsCount, arrayVector->sizeAt(row));
+      });
+    } catch (const VeloxUserError&) {
+      context.setErrors(rows, std::current_exception());
+      return nullptr;
+    }
     vector_size_t rowCount = rows.end();
 
     // Allocate new vectors for indices, length and offsets.
