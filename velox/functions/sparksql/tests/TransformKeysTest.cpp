@@ -515,5 +515,39 @@ TEST_F(TransformKeysTest, conditional) {
           data));
 }
 
+
+TEST_F(TransformKeysTest, tooManyKeys) {
+  // Rows 0 to 9,999 read the same 220,000 entries, for 2.2B keys in total.
+  // Row 10,000 is a null map.
+  setThrowExceptionOnDuplicateMapKeys(false);
+  constexpr vector_size_t kNumRows = 10'001;
+  constexpr vector_size_t kNumEntries = 220'000;
+  auto sizes = allocateSizes(kNumRows, pool());
+  auto* rawSizes = sizes->asMutable<vector_size_t>();
+  for (vector_size_t row = 0; row < kNumRows - 1; ++row) {
+    rawSizes[row] = kNumEntries;
+  }
+  auto data = makeRowVector({std::make_shared<MapVector>(
+      pool(),
+      MAP(BIGINT(), BIGINT()),
+      makeNulls(kNumRows, [](auto row) { return row == kNumRows - 1; }),
+      kNumRows,
+      allocateOffsets(kNumRows, pool()),
+      sizes,
+      makeFlatVector<int64_t>(kNumEntries, [](auto i) { return i; }),
+      makeFlatVector<int64_t>(kNumEntries, [](auto i) { return i; }))});
+
+  VELOX_ASSERT_USER_THROW(
+      evaluate("transform_keys(c0, (k, v) -> k)", data),
+      "integer overflow: 2147420000 + 220000");
+
+  // Under TRY, the rows that overflow are null, and the null map is still null.
+  std::vector<std::optional<bool>> expectedIsNull(kNumRows, std::nullopt);
+  expectedIsNull[kNumRows - 1] = true;
+  assertEqualVectors(
+      makeNullableFlatVector<bool>(expectedIsNull),
+      evaluate("try(isnull(transform_keys(c0, (k, v) -> k)))", data));
+}
+
 } // namespace
 } // namespace facebook::velox::functions::sparksql::test

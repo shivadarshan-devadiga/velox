@@ -121,6 +121,13 @@ class TransformKeysFunction : public exec::VectorFunction {
         /*throwOnDuplicateKey=*/false,
         normalizedKeys);
     if (mapVector == nullptr) {
+      // The key count overflowed and every row in 'remainingRows' has the
+      // error. The rows with a null map are null.
+      context.moveOrCopyResult(
+          BaseVector::createNullConstant(
+              outputType, rows.end(), context.pool()),
+          rows,
+          result);
       return;
     }
     context.deselectErrors(*remainingRows);

@@ -110,6 +110,12 @@ class MapFromEntriesFunction : public exec::VectorFunction {
         throwOnDuplicateKey_,
         /*normalizedKeyElements=*/nullptr);
     if (mapVector == nullptr) {
+      // The entry count overflowed and every row in 'entryRows' has the error.
+      // The rows with a null entry are null.
+      context.moveOrCopyResult(
+          BaseVector::createNullConstant(outputType, rows.end(), pool),
+          rows,
+          result);
       return;
     }
     if (nulls != nullptr) {
