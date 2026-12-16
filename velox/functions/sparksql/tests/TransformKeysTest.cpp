@@ -515,7 +515,6 @@ TEST_F(TransformKeysTest, conditional) {
           data));
 }
 
-
 TEST_F(TransformKeysTest, tooManyKeys) {
   // Rows 0 to 9,999 read the same 220,000 entries, for 2.2B keys in total.
   // Row 10,000 is a null map.

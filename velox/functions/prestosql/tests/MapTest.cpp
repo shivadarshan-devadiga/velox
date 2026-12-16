@@ -125,8 +125,8 @@ TEST_F(MapTest, tooManyEntries) {
 TEST_F(MapTest, constantKeysTooManyEntries) {
   // The keys are one constant array of 220,000 keys. Every row of the values
   // reads the same 220,000 elements, for 2.2B entries in total.
-  constexpr vector_size_t kNumRows = 10'000;
-  constexpr vector_size_t kNumKeys = 220'000;
+  static constexpr vector_size_t kNumRows = 10'000;
+  static constexpr vector_size_t kNumKeys = 220'000;
   auto keys = makeArrayVector<int64_t>(
       1, [](auto /*row*/) { return kNumKeys; }, [](auto i) { return i; });
   auto values = std::make_shared<ArrayVector>(

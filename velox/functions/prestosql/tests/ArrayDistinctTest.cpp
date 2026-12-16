@@ -476,8 +476,8 @@ TEST_F(ArrayDistinctTest, overlappingRanges) {
 
 TEST_F(ArrayDistinctTest, tooManyElements) {
   // Every row reads the same 220,000 elements, for 2.2B elements in total.
-  constexpr vector_size_t kNumRows = 10'000;
-  constexpr vector_size_t kNumElements = 220'000;
+  static constexpr vector_size_t kNumRows = 10'000;
+  static constexpr vector_size_t kNumElements = 220'000;
   auto array = std::make_shared<ArrayVector>(
       pool(),
       ARRAY(BIGINT()),

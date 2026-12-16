@@ -698,7 +698,6 @@ TEST_F(MapFromEntriesTest, mixedRowsUnderTry) {
   }
 }
 
-
 TEST_F(MapFromEntriesTest, tooManyEntries) {
   // Rows 0 to 9,999 read the same 220,000 entries, for 2.2B entries in total.
   // Row 10,000 holds a null entry, so its result is null. Row 10,001 holds one
