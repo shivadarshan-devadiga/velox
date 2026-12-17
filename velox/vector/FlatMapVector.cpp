@@ -1219,7 +1219,8 @@ MapVectorPtr FlatMapVector::toMapVector() const {
   vector_size_t totalElements = 0;
   for (vector_size_t i = 0; i < length_; i++) {
     rawOffsets[i] = totalElements;
-    totalElements = checkedPlus<vector_size_t>(totalElements, rawSizes[i]);
+    totalElements = checkedPlus<vector_size_t>(
+        totalElements, rawSizes[i], "map entry count");
   }
 
   // We now zero out the sizes buffer again. The sizes buffer will be used to

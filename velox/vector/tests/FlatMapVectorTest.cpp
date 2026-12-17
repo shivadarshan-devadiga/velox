@@ -258,7 +258,7 @@ TEST_F(FlatMapVectorTest, toMapVectorTotalSizeOverflow) {
       std::move(values),
       std::vector<BufferPtr>{});
   VELOX_ASSERT_THROW(
-      flatMap->toMapVector(), "integer overflow: 2147482625 + 1025");
+      flatMap->toMapVector(), "map entry count overflow: 2147482625 + 1025");
 }
 
 TEST_F(FlatMapVectorTest, empty) {

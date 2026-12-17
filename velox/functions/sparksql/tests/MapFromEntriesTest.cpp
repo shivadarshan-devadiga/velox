@@ -746,7 +746,7 @@ TEST_F(MapFromEntriesTest, tooManyEntries) {
 
   VELOX_ASSERT_USER_THROW(
       evaluate("map_from_entries(c0)", data),
-      "integer overflow: 2147420000 + 220000");
+      "map entry count overflow: 2147420000 + 220000");
 
   // Under TRY, the rows counted in the overflow are null, and the row with a
   // null entry is still null.

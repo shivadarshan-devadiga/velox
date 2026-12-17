@@ -114,7 +114,8 @@ TEST_F(MapTest, tooManyEntries) {
       wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), values),
   });
   VELOX_ASSERT_USER_THROW(
-      evaluate("map(c0, c1)", data), "integer overflow: 2147420000 + 220000");
+      evaluate("map(c0, c1)", data),
+      "map entry count overflow: 2147420000 + 220000");
 
   // Under TRY, every row is null instead.
   auto result = evaluate("try(map(c0, c1))", data);
@@ -142,7 +143,8 @@ TEST_F(MapTest, constantKeysTooManyEntries) {
       values,
   });
   VELOX_ASSERT_USER_THROW(
-      evaluate("map(c0, c1)", data), "integer overflow: 10000 * 220000");
+      evaluate("map(c0, c1)", data),
+      "map entry count overflow: 10000 * 220000");
 
   // Under TRY, every row is null instead.
   auto result = evaluate("try(map(c0, c1))", data);

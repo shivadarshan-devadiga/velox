@@ -147,8 +147,8 @@ class ArrayDistinctFunction : public exec::VectorFunction {
     vector_size_t elementsCount = 0;
     try {
       rows.applyToSelected([&](vector_size_t row) {
-        elementsCount =
-            checkedPlus<vector_size_t>(elementsCount, arrayVector->sizeAt(row));
+        elementsCount = checkedPlus<vector_size_t>(
+            elementsCount, arrayVector->sizeAt(row), "array element count");
       });
     } catch (const VeloxUserError&) {
       context.setErrors(rows, std::current_exception());

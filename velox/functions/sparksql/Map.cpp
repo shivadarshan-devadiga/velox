@@ -209,7 +209,9 @@ std::shared_ptr<MapVector> buildDeduplicatedMap(
   try {
     rows.applyToSelected([&](vector_size_t row) {
       maxNumEntries = checkedPlus<vector_size_t>(
-          maxNumEntries, keysArray->sizeAt(decodedKeys.index(row)));
+          maxNumEntries,
+          keysArray->sizeAt(decodedKeys.index(row)),
+          "map entry count");
     });
   } catch (const VeloxUserError&) {
     context.setErrors(rows, std::current_exception());
@@ -452,8 +454,8 @@ class MapFunction : public exec::VectorFunction {
     } else {
       vector_size_t numElements;
       try {
-        numElements =
-            checkedMultiply<vector_size_t>(rows.countSelected(), mapSize);
+        numElements = checkedMultiply<vector_size_t>(
+            rows.countSelected(), mapSize, "map entry count");
       } catch (const VeloxUserError&) {
         context.setErrors(rows, std::current_exception());
         return;

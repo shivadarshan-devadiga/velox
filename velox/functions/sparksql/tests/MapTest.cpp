@@ -70,7 +70,7 @@ TEST_F(MapTest, tooManyEntries) {
       {makeFlatVector<int32_t>(kNumRows, [](auto row) { return row; })});
   const auto expression = fmt::format("map({})", fmt::join(pairs, ", "));
   VELOX_ASSERT_USER_THROW(
-      evaluate(expression, data), "integer overflow: 2147484 * 1000");
+      evaluate(expression, data), "map entry count overflow: 2147484 * 1000");
 
   // Under TRY, every row is null instead.
   auto result = evaluate(fmt::format("try({})", expression), data);

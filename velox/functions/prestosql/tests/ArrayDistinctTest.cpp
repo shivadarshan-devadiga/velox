@@ -489,7 +489,7 @@ TEST_F(ArrayDistinctTest, tooManyElements) {
   auto data = makeRowVector({array});
   VELOX_ASSERT_USER_THROW(
       evaluate("array_distinct(c0)", data),
-      "integer overflow: 2147420000 + 220000");
+      "array element count overflow: 2147420000 + 220000");
 
   // Under TRY, every row is null instead.
   auto result = evaluate("try(array_distinct(c0))", data);

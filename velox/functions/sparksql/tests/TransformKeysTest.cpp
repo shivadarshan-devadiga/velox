@@ -538,7 +538,7 @@ TEST_F(TransformKeysTest, tooManyKeys) {
 
   VELOX_ASSERT_USER_THROW(
       evaluate("transform_keys(c0, (k, v) -> k)", data),
-      "integer overflow: 2147420000 + 220000");
+      "map entry count overflow: 2147420000 + 220000");
 
   // Under TRY, the rows that overflow are null, and the null map is still null.
   std::vector<std::optional<bool>> expectedIsNull(kNumRows, std::nullopt);
@@ -546,6 +546,56 @@ TEST_F(TransformKeysTest, tooManyKeys) {
   assertEqualVectors(
       makeNullableFlatVector<bool>(expectedIsNull),
       evaluate("try(isnull(transform_keys(c0, (k, v) -> k)))", data));
+}
+
+TEST_F(TransformKeysTest, tooManyKeysUnderIf) {
+  // Rows 0 to 9,999 read the same 220,000 entries, for 2.2B keys in total.
+  // Row 10,000 is a null map. Row 10,001 takes the then branch, which writes
+  // {1: 1} to the shared result before transform_keys runs.
+  setThrowExceptionOnDuplicateMapKeys(false);
+  constexpr vector_size_t kNumRows = 10'002;
+  constexpr vector_size_t kNumEntries = 220'000;
+  auto sizes = allocateSizes(kNumRows, pool());
+  auto* rawSizes = sizes->asMutable<vector_size_t>();
+  for (vector_size_t row = 0; row < kNumRows - 2; ++row) {
+    rawSizes[row] = kNumEntries;
+  }
+  auto data = makeRowVector({
+      std::make_shared<MapVector>(
+          pool(),
+          MAP(BIGINT(), BIGINT()),
+          makeNulls(kNumRows, [](auto row) { return row == kNumRows - 2; }),
+          kNumRows,
+          allocateOffsets(kNumRows, pool()),
+          sizes,
+          makeFlatVector<int64_t>(kNumEntries, [](auto i) { return i; }),
+          makeFlatVector<int64_t>(kNumEntries, [](auto i) { return i; })),
+      makeFlatVector<bool>(
+          kNumRows, [](auto row) { return row == kNumRows - 1; }),
+      // One entry {1: 1} per row.
+      std::make_shared<ArrayVector>(
+          pool(),
+          ARRAY(ROW({BIGINT(), BIGINT()})),
+          nullptr,
+          kNumRows,
+          makeIndices(kNumRows, [](auto row) { return row; }),
+          makeIndices(kNumRows, [](auto /*row*/) { return 1; }),
+          makeRowVector({
+              makeFlatVector<int64_t>(kNumRows, [](auto) { return 1; }),
+              makeFlatVector<int64_t>(kNumRows, [](auto) { return 1; }),
+          })),
+  });
+
+  // The overflow nulls only the rows transform_keys counted, so the null map
+  // is still null and the then branch's row keeps its map.
+  std::vector<std::optional<bool>> expectedIsNull(kNumRows, std::nullopt);
+  expectedIsNull[kNumRows - 2] = true;
+  expectedIsNull[kNumRows - 1] = false;
+  assertEqualVectors(
+      makeNullableFlatVector<bool>(expectedIsNull),
+      evaluate(
+          "try(isnull(if(c1, map_from_entries(c2), transform_keys(c0, (k, v) -> k))))",
+          data));
 }
 
 } // namespace

@@ -78,7 +78,7 @@ TEST_F(MapFromArraysTest, tooManyEntries) {
   });
   VELOX_ASSERT_USER_THROW(
       evaluate("map_from_arrays(c0, c1)", data),
-      "integer overflow: 2147420000 + 220000");
+      "map entry count overflow: 2147420000 + 220000");
 
   // Under TRY, every row is null instead.
   auto result = evaluate("try(map_from_arrays(c0, c1))", data);
