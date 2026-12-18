@@ -120,16 +120,9 @@ class TransformKeysFunction : public exec::VectorFunction {
         flatMap->mapValues(),
         /*throwOnDuplicateKey=*/false,
         normalizedKeys);
-    if (mapVector == nullptr) {
-      // The key count overflowed and every row in 'remainingRows' has the
-      // error. The rows with a null map are null.
-      context.moveOrCopyResult(
-          BaseVector::createNullConstant(
-              outputType, rows.end(), context.pool()),
-          rows,
-          result);
-      return;
-    }
+    // flattenMap copied the keys of the rows into one vector, so their count
+    // cannot overflow.
+    VELOX_CHECK_NOT_NULL(mapVector);
     context.deselectErrors(*remainingRows);
     mapVector->setNulls(addNullsForUnselectedRows(flatMap, *remainingRows));
     context.moveOrCopyResult(mapVector, rows, result);

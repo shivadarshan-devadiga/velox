@@ -109,15 +109,10 @@ class MapFromEntriesFunction : public exec::VectorFunction {
             entries->childAt(1)),
         throwOnDuplicateKey_,
         /*normalizedKeyElements=*/nullptr);
-    if (mapVector == nullptr) {
-      // The entry count overflowed and every row in 'entryRows' has the error.
-      // The rows with a null entry are null.
-      context.moveOrCopyResult(
-          BaseVector::createNullConstant(outputType, rows.end(), pool),
-          rows,
-          result);
-      return;
-    }
+    // The evaluator peels dictionary and constant encodings off the only
+    // argument, so the entries of the rows fit in one vector and their count
+    // cannot overflow.
+    VELOX_CHECK_NOT_NULL(mapVector);
     if (nulls != nullptr) {
       mapVector->setNulls(nulls);
     }
