@@ -112,16 +112,20 @@ class ArrayDistinctFunction : public exec::VectorFunction {
 
       exec::LocalSingleRow singleRow(context, flatIndex);
       localResult = applyFlat(*singleRow, flatArray, context);
-      if (localResult == nullptr) {
-        return;
+      if (localResult != nullptr) {
+        localResult =
+            BaseVector::wrapInConstant(rows.end(), flatIndex, localResult);
       }
-      localResult =
-          BaseVector::wrapInConstant(rows.end(), flatIndex, localResult);
     } else {
       localResult = applyFlat(rows, arg, context);
-      if (localResult == nullptr) {
-        return;
-      }
+    }
+
+    // The element count overflowed and 'rows' have errors. Write nulls over
+    // 'rows', so that a shared result, e.g. of a conditional under TRY, keeps
+    // its other rows.
+    if (localResult == nullptr) {
+      localResult = BaseVector::createNullConstant(
+          outputType, rows.end(), context.pool());
     }
 
     context.moveOrCopyResult(localResult, rows, result);

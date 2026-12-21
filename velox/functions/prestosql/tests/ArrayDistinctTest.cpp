@@ -497,3 +497,36 @@ TEST_F(ArrayDistinctTest, tooManyElements) {
   assertEqualVectors(
       BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
 }
+
+TEST_F(ArrayDistinctTest, tooManyElementsUnderConditionalTry) {
+  // Rows 0 and 1 take the THEN branch. The other 10,000 rows overflow in the
+  // ELSE branch, where every row reads the same 220,000 elements.
+  static constexpr vector_size_t kNumThenRows = 2;
+  static constexpr vector_size_t kNumRows = kNumThenRows + 10'000;
+  static constexpr vector_size_t kNumElements = 220'000;
+  auto overlapping = std::make_shared<ArrayVector>(
+      pool(),
+      ARRAY(BIGINT()),
+      nullptr,
+      kNumRows,
+      allocateOffsets(kNumRows, pool()),
+      makeIndices(kNumRows, [](auto) { return kNumElements; }),
+      makeFlatVector<int64_t>(kNumElements, [](auto i) { return i; }));
+  auto data = makeRowVector({
+      makeFlatVector<bool>(
+          kNumRows, [](auto row) { return row < kNumThenRows; }),
+      makeArrayVector<int64_t>(
+          kNumRows,
+          [](auto) { return 1; },
+          [](auto i) { return (i + 1) * 10; }),
+      overlapping,
+  });
+
+  auto result = evaluate("if(c0, c1, try(array_distinct(c2)))", data);
+  auto expected = makeArrayVector<int64_t>(
+      kNumRows,
+      [](auto) { return 1; },
+      [](auto i) { return (i + 1) * 10; },
+      [](auto row) { return row >= kNumThenRows; });
+  assertEqualVectors(expected, result);
+}

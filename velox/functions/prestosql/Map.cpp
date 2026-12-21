@@ -28,6 +28,19 @@ static const char* kIndeterminateKeyErrorMessage =
 // a vector can hold.
 static const char* kEntryCount = "map entry count";
 
+// Writes nulls over 'rows' after the entry count overflowed, so that a shared
+// result, e.g. of a conditional under TRY, keeps its other rows.
+void writeNullsOnOverflow(
+    const SelectivityVector& rows,
+    const TypePtr& outputType,
+    exec::EvalCtx& context,
+    VectorPtr& result) {
+  context.moveOrCopyResult(
+      BaseVector::createNullConstant(outputType, rows.end(), context.pool()),
+      rows,
+      result);
+}
+
 template <bool AllowDuplicateKeys>
 class MapFunction : public exec::VectorFunction {
  public:
@@ -175,6 +188,7 @@ class MapFunction : public exec::VectorFunction {
             remainingRows->countSelected(), numKeys, kEntryCount);
       } catch (const VeloxUserError&) {
         context.setErrors(*remainingRows, std::current_exception());
+        writeNullsOnOverflow(rows, outputType, context, result);
         return;
       }
 
@@ -261,6 +275,7 @@ class MapFunction : public exec::VectorFunction {
             *remainingRows, *decodedKeys, kEntryCount);
       } catch (const VeloxUserError&) {
         context.setErrors(*remainingRows, std::current_exception());
+        writeNullsOnOverflow(rows, outputType, context, result);
         return;
       }
 

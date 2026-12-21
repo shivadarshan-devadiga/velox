@@ -187,6 +187,17 @@ VectorPtr normalizeFloatingPointKeys(
 
 } // namespace
 
+void writeNullsOnOverflow(
+    const SelectivityVector& rows,
+    const TypePtr& outputType,
+    exec::EvalCtx& context,
+    VectorPtr& result) {
+  context.moveOrCopyResult(
+      BaseVector::createNullConstant(outputType, rows.end(), context.pool()),
+      rows,
+      result);
+}
+
 std::shared_ptr<MapVector> buildDeduplicatedMap(
     const SelectivityVector& rows,
     exec::EvalCtx& context,
@@ -458,6 +469,7 @@ class MapFunction : public exec::VectorFunction {
             rows.countSelected(), mapSize, "map entry count");
       } catch (const VeloxUserError&) {
         context.setErrors(rows, std::current_exception());
+        writeNullsOnOverflow(rows, outputType, context, result);
         return;
       }
       auto* pool = context.pool();
