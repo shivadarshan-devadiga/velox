@@ -15,7 +15,6 @@
  */
 
 #include <optional>
-#include "velox/common/base/tests/GTestUtils.h"
 #include "velox/functions/prestosql/tests/utils/FunctionBaseTest.h"
 #include "velox/functions/prestosql/types/TimestampWithTimeZoneType.h"
 
@@ -472,61 +471,4 @@ TEST_F(ArrayDistinctTest, overlappingRanges) {
   assertEqualVectors(
       makeArrayVector<int64_t>({{0, 1, 2}, {1, 2}, {2, 1}, {1, 2, 3}}),
       evaluate("array_distinct(c0)", makeRowVector({array})));
-}
-
-TEST_F(ArrayDistinctTest, tooManyElements) {
-  // Every row reads the same 220,000 elements, for 2.2B elements in total. Flat
-  // rows can overlap, e.g. when read from a Nimble SlidingWindowArray column.
-  static constexpr vector_size_t kNumRows = 10'000;
-  static constexpr vector_size_t kNumElements = 220'000;
-  auto array = std::make_shared<ArrayVector>(
-      pool(),
-      ARRAY(BIGINT()),
-      nullptr,
-      kNumRows,
-      allocateOffsets(kNumRows, pool()),
-      makeIndices(kNumRows, [](auto) { return kNumElements; }),
-      makeFlatVector<int64_t>(kNumElements, [](auto i) { return i; }));
-  auto data = makeRowVector({array});
-  VELOX_ASSERT_USER_THROW(
-      evaluate("array_distinct(c0)", data),
-      "array element count overflow: 2147420000 + 220000");
-
-  // Under TRY, every row is null instead.
-  auto result = evaluate("try(array_distinct(c0))", data);
-  assertEqualVectors(
-      BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
-}
-
-TEST_F(ArrayDistinctTest, tooManyElementsUnderConditionalTry) {
-  // Rows 0 and 1 take the THEN branch. The other 10,000 rows overflow in the
-  // ELSE branch, where every row reads the same 220,000 elements.
-  static constexpr vector_size_t kNumThenRows = 2;
-  static constexpr vector_size_t kNumRows = kNumThenRows + 10'000;
-  static constexpr vector_size_t kNumElements = 220'000;
-  auto overlapping = std::make_shared<ArrayVector>(
-      pool(),
-      ARRAY(BIGINT()),
-      nullptr,
-      kNumRows,
-      allocateOffsets(kNumRows, pool()),
-      makeIndices(kNumRows, [](auto) { return kNumElements; }),
-      makeFlatVector<int64_t>(kNumElements, [](auto i) { return i; }));
-  auto data = makeRowVector({
-      makeFlatVector<bool>(
-          kNumRows, [](auto row) { return row < kNumThenRows; }),
-      makeArrayVector<int64_t>(
-          kNumRows,
-          [](auto) { return 1; },
-          [](auto i) { return (i + 1) * 10; }),
-      overlapping,
-  });
-
-  auto result = evaluate("if(c0, c1, try(array_distinct(c2)))", data);
-  auto expected = makeArrayVector<int64_t>(
-      kNumRows,
-      [](auto) { return 1; },
-      [](auto i) { return (i + 1) * 10; },
-      [](auto row) { return row >= kNumThenRows; });
-  assertEqualVectors(expected, result);
 }

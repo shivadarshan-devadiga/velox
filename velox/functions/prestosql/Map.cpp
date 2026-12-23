@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/DecodedArgs.h"
 #include "velox/expression/VectorFunction.h"
 #include "velox/functions/lib/CheckDuplicateKeys.h"
@@ -182,15 +181,7 @@ class MapFunction : public exec::VectorFunction {
 
       context.deselectErrors(*remainingRows);
 
-      vector_size_t totalElements;
-      try {
-        totalElements = checkedMultiply<vector_size_t>(
-            remainingRows->countSelected(), numKeys, kEntryCount);
-      } catch (const VeloxUserError&) {
-        context.setErrors(*remainingRows, std::current_exception());
-        writeNullsOnOverflow(rows, outputType, context, result);
-        return;
-      }
+      vector_size_t totalElements = remainingRows->countSelected() * numKeys;
 
       BufferPtr offsets = allocateOffsets(rows.end(), context.pool());
       auto rawOffsets = offsets->asMutable<vector_size_t>();

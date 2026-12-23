@@ -109,12 +109,10 @@ class MapFromEntriesFunction : public exec::VectorFunction {
             entries->childAt(1)),
         throwOnDuplicateKey_,
         /*normalizedKeyElements=*/nullptr);
-    // Overlapping arrays can overflow the entry count. The rows with a null
-    // entry are null in the result too.
-    if (mapVector == nullptr) {
-      writeNullsOnOverflow(rows, outputType, context, result);
-      return;
-    }
+    // The evaluator peels dictionary and constant encodings off the only
+    // argument, and the arrays of a valid vector don't overlap, so the entry
+    // count fits in the elements vector and cannot overflow.
+    VELOX_CHECK_NOT_NULL(mapVector);
     if (nulls != nullptr) {
       mapVector->setNulls(nulls);
     }

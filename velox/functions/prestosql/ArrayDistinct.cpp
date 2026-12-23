@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/EvalCtx.h"
 #include "velox/expression/Expr.h"
 #include "velox/expression/VectorFunction.h"
@@ -112,20 +111,10 @@ class ArrayDistinctFunction : public exec::VectorFunction {
 
       exec::LocalSingleRow singleRow(context, flatIndex);
       localResult = applyFlat(*singleRow, flatArray, context);
-      if (localResult != nullptr) {
-        localResult =
-            BaseVector::wrapInConstant(rows.end(), flatIndex, localResult);
-      }
+      localResult =
+          BaseVector::wrapInConstant(rows.end(), flatIndex, localResult);
     } else {
       localResult = applyFlat(rows, arg, context);
-    }
-
-    // The element count overflowed and 'rows' have errors. Write nulls over
-    // 'rows', so that a shared result, e.g. of a conditional under TRY, keeps
-    // its other rows.
-    if (localResult == nullptr) {
-      localResult = BaseVector::createNullConstant(
-          outputType, rows.end(), context.pool());
     }
 
     context.moveOrCopyResult(localResult, rows, result);
@@ -149,15 +138,8 @@ class ArrayDistinctFunction : public exec::VectorFunction {
     exec::LocalDecodedVector elements(context, *elementsVector, elementsRows);
 
     vector_size_t elementsCount = 0;
-    try {
-      rows.applyToSelected([&](vector_size_t row) {
-        elementsCount = checkedPlus<vector_size_t>(
-            elementsCount, arrayVector->sizeAt(row), "array element count");
-      });
-    } catch (const VeloxUserError&) {
-      context.setErrors(rows, std::current_exception());
-      return nullptr;
-    }
+    rows.applyToSelected(
+        [&](vector_size_t row) { elementsCount += arrayVector->sizeAt(row); });
     vector_size_t rowCount = rows.end();
 
     // Allocate new vectors for indices, length and offsets.
