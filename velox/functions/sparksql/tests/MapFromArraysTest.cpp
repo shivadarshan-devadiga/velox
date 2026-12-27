@@ -21,13 +21,15 @@
 #include <gmock/gmock.h>
 
 #include "velox/common/base/tests/GTestUtils.h"
+#include "velox/functions/lib/tests/MapEntryOverflowTestBase.h"
 #include "velox/functions/sparksql/SparkErrorCodes.h"
 #include "velox/functions/sparksql/tests/SparkFunctionBaseTest.h"
 
 namespace facebook::velox::functions::sparksql::test {
 namespace {
 
-class MapFromArraysTest : public SparkFunctionBaseTest {
+class MapFromArraysTest
+    : public functions::test::MapEntryOverflowTestBase<SparkFunctionBaseTest> {
  protected:
   void testMapFromArrays(
       const VectorPtr& keys,
@@ -65,53 +67,7 @@ TEST_F(MapFromArraysTest, basic) {
 }
 
 TEST_F(MapFromArraysTest, tooManyEntries) {
-  // Every row reads the same 220,000 keys and values, for 2.2B entries in
-  // total. The keys and values are wrapped in different dictionaries, so the
-  // evaluator passes them as they are.
-  constexpr vector_size_t kNumRows = 10'000;
-  auto keys = makeArrayVector<int64_t>(
-      1, [](auto /*row*/) { return 220'000; }, [](auto i) { return i; });
-  auto values = makeArrayVector<int64_t>(
-      1, [](auto /*row*/) { return 220'000; }, [](auto i) { return i; });
-  auto data = makeRowVector({
-      wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), keys),
-      wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), values),
-  });
-  VELOX_ASSERT_USER_THROW(
-      evaluate("map_from_arrays(c0, c1)", data),
-      "map entry count overflow: 2147420000 + 220000");
-
-  // Under TRY, every row is null instead.
-  auto result = evaluate("try(map_from_arrays(c0, c1))", data);
-  ::facebook::velox::test::assertEqualVectors(
-      BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
-
-  // Under a conditional, the overflow writes nulls over the rows of the else
-  // branch only, so the two rows of the then branch keep their maps.
-  constexpr vector_size_t kNumThenRows = 2;
-  auto thenKeys = makeArrayVector<int64_t>(
-      kNumThenRows + kNumRows,
-      [](auto) { return 1; },
-      [](auto i) { return i; });
-  auto conditionalData = makeRowVector({
-      makeFlatVector<bool>(
-          kNumThenRows + kNumRows, [](auto row) { return row < kNumThenRows; }),
-      thenKeys,
-      wrapInDictionary(
-          makeIndices(kNumThenRows + kNumRows, [](auto) { return 0; }), keys),
-      wrapInDictionary(
-          makeIndices(kNumThenRows + kNumRows, [](auto) { return 0; }), values),
-  });
-  std::vector<
-      std::optional<std::vector<std::pair<int64_t, std::optional<int64_t>>>>>
-      expected(kNumThenRows + kNumRows, std::nullopt);
-  expected[0] = {{0, 0}};
-  expected[1] = {{1, 1}};
-  ::facebook::velox::test::assertEqualVectors(
-      makeNullableMapVector<int64_t, int64_t>(expected),
-      evaluate(
-          "if(c0, map_from_arrays(c1, c1), try(map_from_arrays(c2, c3)))",
-          conditionalData));
+  testTooManyEntries("map_from_arrays");
 }
 
 TEST_F(MapFromArraysTest, emptyArrays) {

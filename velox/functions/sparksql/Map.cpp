@@ -19,6 +19,7 @@
 #include "velox/common/base/CheckedArithmetic.h"
 #include "velox/expression/Expr.h"
 #include "velox/expression/VectorFunction.h"
+#include "velox/functions/lib/LambdaFunctionUtil.h"
 #include "velox/functions/sparksql/JavaFloatingPoint.h"
 #include "velox/functions/sparksql/LastWin.h"
 #include "velox/functions/sparksql/MapFromArrays.h"
@@ -190,17 +191,6 @@ VectorPtr normalizeFloatingPointKeys(
 }
 
 } // namespace
-
-void writeNullsOnOverflow(
-    const SelectivityVector& rows,
-    const TypePtr& outputType,
-    exec::EvalCtx& context,
-    VectorPtr& result) {
-  context.moveOrCopyResult(
-      BaseVector::createNullConstant(outputType, rows.end(), context.pool()),
-      rows,
-      result);
-}
 
 std::shared_ptr<MapVector> buildDeduplicatedMap(
     const SelectivityVector& rows,

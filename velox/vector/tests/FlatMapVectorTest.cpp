@@ -240,7 +240,7 @@ TEST_F(FlatMapVectorTest, fail) {
       type, keys, mapValues, std::vector<BufferPtr>{nullptr, nullptr}));
 }
 
-TEST_F(FlatMapVectorTest, toMapVectorTotalSizeOverflow) {
+TEST_F(FlatMapVectorTest, toMapVectorOverflow) {
   // 1,025 keys in each of 2^22 rows. The constant values keep the vector
   // small, but its 2^32 + 2^22 entries would wrap to a small positive size.
   constexpr vector_size_t kNumRows = 1 << 22;

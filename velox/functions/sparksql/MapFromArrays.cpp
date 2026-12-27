@@ -16,6 +16,7 @@
 #include "velox/functions/sparksql/MapFromArrays.h"
 
 #include "velox/expression/DecodedArgs.h"
+#include "velox/functions/lib/LambdaFunctionUtil.h"
 #include "velox/functions/lib/RowsTranslationUtil.h"
 #include "velox/functions/sparksql/LastWin.h"
 #include "velox/functions/sparksql/Map.h"

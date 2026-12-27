@@ -49,6 +49,20 @@ vector_size_t countElements(
   return count;
 }
 
+// Writes nulls over 'rows' after a count of nested elements overflowed and
+// 'rows' have errors, so that a shared result, e.g. of a conditional under TRY,
+// keeps its other rows.
+inline void writeNullsOnOverflow(
+    const SelectivityVector& rows,
+    const TypePtr& outputType,
+    exec::EvalCtx& context,
+    VectorPtr& result) {
+  context.moveOrCopyResult(
+      BaseVector::createNullConstant(outputType, rows.end(), context.pool()),
+      rows,
+      result);
+}
+
 // Returns an array of indices that allows aligning captures with the nested
 // elements of an array or vector. For each top-level row, the index equal to
 // the row number is repeated for each of the nested rows.

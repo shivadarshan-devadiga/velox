@@ -17,6 +17,7 @@
 #include <functional>
 #include <optional>
 #include "velox/common/base/tests/GTestUtils.h"
+#include "velox/functions/lib/tests/MapEntryOverflowTestBase.h"
 #include "velox/functions/prestosql/registration/RegistrationFunctions.h"
 #include "velox/functions/prestosql/tests/utils/FunctionBaseTest.h"
 #include "velox/functions/prestosql/types/TimestampWithTimeZoneType.h"
@@ -27,7 +28,7 @@ using namespace facebook::velox::functions::test;
 
 namespace {
 
-class MapTest : public FunctionBaseTest {
+class MapTest : public MapEntryOverflowTestBase<FunctionBaseTest> {
  public:
   template <typename T>
   void testFloatingPointCornerCases() {
@@ -101,51 +102,25 @@ TEST_F(MapTest, noNulls) {
 }
 
 TEST_F(MapTest, tooManyEntries) {
-  // Every row reads the same 220,000 keys and values, for 2.2B entries in
-  // total. The keys and values are wrapped in different dictionaries, so the
-  // evaluator passes them as they are.
-  constexpr vector_size_t kNumRows = 10'000;
-  auto keys = makeArrayVector<int64_t>(
-      1, [](auto /*row*/) { return 220'000; }, [](auto i) { return i; });
-  auto values = makeArrayVector<int64_t>(
-      1, [](auto /*row*/) { return 220'000; }, [](auto i) { return i; });
-  auto data = makeRowVector({
-      wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), keys),
-      wrapInDictionary(makeIndices(kNumRows, [](auto) { return 0; }), values),
-  });
+  testTooManyEntries("map");
+
+  // Constant keys of 220,000 entries for every row. wrapInDictionary would fold
+  // a dictionary over a constant into the constant, and a constant next to a
+  // single dictionary lets the evaluator peel the input down to one row.
+  auto array = makeLargeArray();
+  auto keys = std::make_shared<DictionaryVector<ComplexType>>(
+      pool(),
+      nullptr,
+      kNumRows,
+      BaseVector::wrapInConstant(1, 0, array),
+      makeIndices(kNumRows, [](auto /*row*/) { return 0; }));
+  auto data = makeRowVector({keys, repeatFirstRow(array, kNumRows)});
   VELOX_ASSERT_USER_THROW(
       evaluate("map(c0, c1)", data),
-      "map entry count overflow: 2147420000 + 220000");
-
-  // Under TRY, every row is null instead.
+      "map entry count overflow: 10000 * 220000");
   auto result = evaluate("try(map(c0, c1))", data);
   assertEqualVectors(
       BaseVector::createNullConstant(result->type(), kNumRows, pool()), result);
-
-  // Under a conditional, the overflow writes nulls over the rows of the else
-  // branch only, so the two rows of the then branch keep their maps.
-  constexpr vector_size_t kNumThenRows = 2;
-  auto thenKeys = makeArrayVector<int64_t>(
-      kNumThenRows + kNumRows,
-      [](auto) { return 1; },
-      [](auto i) { return i; });
-  auto conditionalData = makeRowVector({
-      makeFlatVector<bool>(
-          kNumThenRows + kNumRows, [](auto row) { return row < kNumThenRows; }),
-      thenKeys,
-      wrapInDictionary(
-          makeIndices(kNumThenRows + kNumRows, [](auto) { return 0; }), keys),
-      wrapInDictionary(
-          makeIndices(kNumThenRows + kNumRows, [](auto) { return 0; }), values),
-  });
-  std::vector<
-      std::optional<std::vector<std::pair<int64_t, std::optional<int64_t>>>>>
-      expected(kNumThenRows + kNumRows, std::nullopt);
-  expected[0] = {{0, 0}};
-  expected[1] = {{1, 1}};
-  assertEqualVectors(
-      makeNullableMapVector<int64_t, int64_t>(expected),
-      evaluate("if(c0, map(c1, c1), try(map(c2, c3)))", conditionalData));
 }
 
 TEST_F(MapTest, emptyMap) {
